@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Human Activity Detection</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+        }
+        .upload-section {
+            text-align: center;
+            margin: 20px 0;
+            padding: 20px;
+            border: 2px dashed #ccc;
+            border-radius: 5px;
+        }
+        .video-container {
+            text-align: center;
+            margin: 20px 0;
+        }
+        video {
+            max-width: 100%;
+            height: auto;
+        }
+        .btn {
+            background-color: #4CAF50;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        .btn:hover {
+            background-color: #45a049;
+        }
+        .btn-danger {
+            background-color: #f44336;
+        }
+        .btn-danger:hover {
+            background-color: #da190b;
+        }
+        .analysis-result {
+            margin-top: 20px;
+            padding: 15px;
+            background-color: #e7f3ff;
+            border-left: 6px solid #2196F3;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Human Activity Detection System</h1>
+        
+        <form method="POST" action="{{ url_for('upload') }}" enctype="multipart/form-data" id="uploadForm">
+            <div class="upload-section">
+                <h3>Upload Video for Activity Analysis</h3>
+                <input type="file" name="video" accept="video/*" required>
+                <br><br>
+                <button type="submit" class="btn">Upload & Analyze</button>
+            </div>
+        </form>
+        
+        <form method="POST" action="{{ url_for('sample') }}" style="text-align: center;">
+            <button type="submit" class="btn btn-danger">Analyze Sample Video</button>
+        </form>
+        
+        {% if obj.video %}
+        <div class="video-container">
+            <h3>Video Preview</h3>
+            {% if obj.is_video_display %}
+                <video controls width="800" height="450">
+                    <source src="{{ url_for('get_file', filename=obj.video) }}" type="video/mp4">
+                    Your browser does not support the video tag.
+                </video>
+                
+                <div id="analysisStatus"></div>
+                
+                {% if obj.video.startswith('res_') %}
+                <a href="{{ url_for('get_analyzed_file', filename=obj.video[4:]) }}" class="btn">Download Result Video</a>
+                {% else %}
+                <button class="btn" onclick="startAnalysis('{{ obj.video }}')">Start Activity Analysis</button>
+                {% endif %}
+                
+                <div id="analysisResult" class="analysis-result"></div>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+
+    <script>
+        function startAnalysis(filename) {
+            const analysisStatus = document.getElementById('analysisStatus');
+            analysisStatus.innerHTML = '<p>Analyzing video for human activities...</p>';
+            
+            fetch(`/analyze/${filename}`)
+                .then(response => {
+                    const reader = response.body.getReader();
+                    const decoder = new TextDecoder();
+                    
+                    function readStream() {
+                        reader.read().then(({done, value}) => {
+                            if (done) {
+                                analysisStatus.innerHTML += '<p>Analysis complete!</p>';
+                                // Reload the video to show the analyzed version
+                                setTimeout(() => {
+                                    window.location.reload();
+                                }, 1000);
+                                return;
+                            }
+                            
+                            const chunk = decoder.decode(value);
+                            analysisStatus.innerHTML += `<p>${chunk}</p>`;
+                            
+                            readStream();
+                        });
+                    }
+                    
+                    readStream();
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    analysisStatus.innerHTML = '<p>Error occurred during analysis.</p>';
+                });
+        }
+    </script>
+</body>
+</html>
